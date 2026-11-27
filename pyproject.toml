@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "viva-island-biogeography-sim"
-version = "0.1.0"
+version = "0.1.1"
 description = "Simulator for the viva-island-biogeography research program — process-bigraph processes, composites, and derived-scalar evaluators for island-biogeography metacommunity models (Lotka-Volterra islands, distance-stochastic migration, neutral theory, general dynamic model, rescue effect). Extracted from viva-island-biogeography; installs as the viva_island_biogeography package."
 readme = "README.md"
 license = {text = "Apache-2.0"}
