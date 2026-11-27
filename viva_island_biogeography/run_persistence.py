@@ -44,16 +44,40 @@ def attach_sqlite_emitter(doc: dict, study_dir: Any, run_id: str,
     return str(store_dir / _DB_FILE)
 
 
+# The distributed package name this simulator installs as. Recorded in every
+# run's environment capture (sim version + git_sha) so a run is reproducible
+# against the exact simulator it used — see RFC-0008 study/simulator decoupling.
+SIM_PACKAGE = "viva-island-biogeography-sim"
+
+
+def _workspace_root(study_dir: Any) -> Path | None:
+    """Repo root (holds .pbg/ + .git) for a ``<ws>/workspace/studies/<slug>``
+    study dir, used to capture workspace_commit/branch in the run env. Returns
+    None if the layout doesn't match, so env capture degrades gracefully."""
+    p = Path(study_dir).resolve()
+    for root in list(p.parents):
+        if (root / ".pbg").is_dir() or (root / ".git").exists():
+            return root
+    return None
+
+
 def register_study_run(study_dir: Any, run_id: str, *, spec_id: str,
                        params: dict, n_steps: int, emitter_path: str,
                        status: str = "completed") -> None:
-    """Record the completed run in ``<study>/runs.db`` so the engine can grade it."""
+    """Record the completed run in ``<study>/runs.db`` so the engine can grade it.
+
+    Passes ``pkg``/``ws_root`` so ``register_run`` captures the full simulator
+    environment (this package's version + git_sha, the workspace commit, the
+    resolved sim dependency set) into the run — making the run reproducible
+    against the exact pinned simulator (RFC-0008)."""
     from discovery_engine.study.run_registry import register_run
     now = time.time()
+    ws_root = _workspace_root(study_dir)
     register_run(
         Path(study_dir) / "runs.db", run_id,
         spec_id=spec_id, params=params, n_steps=int(n_steps),
         status=status, completed_at=now, emitter_path=str(emitter_path),
+        pkg=SIM_PACKAGE, ws_root=str(ws_root) if ws_root else None,
     )
 
 
