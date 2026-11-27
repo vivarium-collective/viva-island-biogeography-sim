@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-only:
+    # Proves the compute core is framework-free: a minimal install (no
+    # vivarium-workbench, no discovery-engine) imports and runs the sim tests.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12
+      - name: Install core only
+        run: |
+          uv venv --python 3.12
+          uv pip install . pytest
+      - name: Import pulls zero framework
+        run: |
+          uv run python - <<'PY'
+          import viva_island_biogeography as m
+          import sys
+          leaked = [n for n in sys.modules
+                    if n.split('.')[0] in {"vivarium_workbench", "discovery_engine", "viva_superpowers"}]
+          assert not leaked, f"framework leaked into core import: {leaked}"
+          print("core import clean:", m.__file__)
+          PY
+      - name: Run core tests (framework-free subset)
+        run: |
+          uv run pytest -q \
+            tests/test_processes.py \
+            tests/test_composites.py \
+            tests/test_core_registration.py \
+            tests/test_composite_state_artifacts.py
+
+  full:
+    # Full suite with the study framework installed (resolves the git-pinned
+    # vivarium-workbench + viva-discovery-engine via [tool.uv.sources]), so the
+    # evaluator-registration guards (which import discovery_engine lazily) run.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12
+      - name: Install with [workspace] extra
+        run: |
+          uv venv --python 3.12
+          uv pip install ".[workspace,dev]"
+      - name: Run full test suite
+        run: uv run pytest -q
